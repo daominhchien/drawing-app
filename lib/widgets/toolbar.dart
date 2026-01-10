@@ -113,8 +113,8 @@ class Toolbar extends StatelessWidget {
               spacing: 8,
               runSpacing: 8,
               children: [
-                _buildColorPicker(context, 'Viền', strokeColor, onStrokeColorChanged),
-                _buildColorPicker(context, 'Tô', fillColor, onFillColorChanged),
+                    _buildColorPicker(context, 'Viền', strokeColor, onStrokeColorChanged),
+                    _buildColorPicker(context, 'Tô', fillColor, onFillColorChanged, enabled: enableFill),
                 Container(
                   padding: const EdgeInsets.all(8),
                   decoration: BoxDecoration(
@@ -167,31 +167,31 @@ class Toolbar extends StatelessWidget {
                 ElevatedButton.icon(
                   onPressed: onSave,
                   icon: const Icon(Icons.save, size: 18),
-                  label: const Text('Lưu'),
+                  label: const Text('Lưu', style: TextStyle(color: Colors.white)),
                   style: ElevatedButton.styleFrom(backgroundColor: Colors.green),
                 ),
                 ElevatedButton.icon(
                   onPressed: onLoad,
                   icon: const Icon(Icons.folder_open, size: 18),
-                  label: const Text('Mở'),
+                  label: const Text('Mở',style: TextStyle(color: Colors.white)),
                   style: ElevatedButton.styleFrom(backgroundColor: Colors.blue),
                 ),
                 ElevatedButton.icon(
                   onPressed: onExportPNG,
                   icon: const Icon(Icons.image, size: 18),
-                  label: const Text('PNG'),
-                  style: ElevatedButton.styleFrom(backgroundColor: Colors.purple),
+                  label: const Text('PNG',style: TextStyle(color: Colors.white)),
+                  style: ElevatedButton.styleFrom(backgroundColor: const Color.fromARGB(255, 213, 115, 231)),
                 ),
                 ElevatedButton.icon(
                   onPressed: onExportJPEG,
                   icon: const Icon(Icons.image, size: 18),
-                  label: const Text('JPEG'),
-                  style: ElevatedButton.styleFrom(backgroundColor: Colors.purple),
+                  label: const Text('JPEG',style: TextStyle(color: Colors.white)),
+                  style: ElevatedButton.styleFrom(backgroundColor: const Color.fromARGB(255, 213, 115, 231)),
                 ),
                 ElevatedButton.icon(
                   onPressed: onClear,
                   icon: const Icon(Icons.delete_sweep, size: 18),
-                  label: const Text('Xóa hết'),
+                  label: const Text('Xóa hết',style: TextStyle(color: Colors.white)),
                   style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
                 ),
               ],
@@ -227,15 +227,17 @@ class Toolbar extends StatelessWidget {
     );
   }
 
-  Widget _buildColorPicker(BuildContext context, String label, Color color, Function(Color) onChanged) {
-    return InkWell(
-      onTap: () async {
-        final newColor = await showDialog<Color>(
-          context: context,
-          builder: (context) => ColorPickerDialog(initialColor: color),
-        );
-        if (newColor != null) onChanged(newColor);
-      },
+Widget _buildColorPicker(BuildContext context, String label, Color color, Function(Color) onChanged, {bool enabled = true}) {
+  return InkWell(
+    onTap: enabled ? () async {
+      final newColor = await showDialog<Color>(
+        context: context,
+        builder: (context) => ColorPickerDialog(initialColor: color),
+      );
+      if (newColor != null) onChanged(newColor);
+    } : null,
+    child: Opacity(
+      opacity: enabled ? 1.0 : 0.5,
       child: Container(
         padding: const EdgeInsets.all(8),
         decoration: BoxDecoration(
@@ -258,44 +260,198 @@ class Toolbar extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
+    ),
+  );
+}
 }
 
-class ColorPickerDialog extends StatelessWidget {
+class ColorPickerDialog extends StatefulWidget {
   final Color initialColor;
   const ColorPickerDialog({Key? key, required this.initialColor}) : super(key: key);
+
+  @override
+  State<ColorPickerDialog> createState() => _ColorPickerDialogState();
+}
+
+
+
+class _ColorPickerDialogState extends State<ColorPickerDialog> {
+  late HSVColor _currentColor;
+  
+  @override
+  void initState() {
+    super.initState();
+    _currentColor = HSVColor.fromColor(widget.initialColor);
+  }
 
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
       title: const Text('Chọn màu'),
-      content: Wrap(
-        spacing: 8,
-        runSpacing: 8,
-        children: [
-          Colors.black, Colors.white, Colors.red, Colors.green,
-          Colors.blue, Colors.yellow, Colors.orange, Colors.purple,
-          Colors.pink, Colors.brown, Colors.grey, Colors.cyan,
-          Colors.teal, Colors.indigo, Colors.lime,
-        ].map((color) => InkWell(
-          onTap: () => Navigator.pop(context, color),
-          child: Container(
-            width: 60,
-            height: 60,
-            decoration: BoxDecoration(
-              color: color,
-              border: Border.all(
-                color: color == initialColor ? Colors.black : Colors.grey,
-                width: color == initialColor ? 3 : 1,
+      content: SizedBox(
+        width: 300,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Bảng màu 2D (Saturation & Value)
+            GestureDetector(
+              onPanDown: (details) => _updateColorFromPosition(details.localPosition),
+              onPanUpdate: (details) => _updateColorFromPosition(details.localPosition),
+              child: Container(
+                width: 280,
+                height: 200,
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.grey),
+                ),
+                child: Stack(
+                  children: [
+                    // Gradient nền
+                    Container(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          colors: [
+                            Colors.white,
+                            HSVColor.fromAHSV(1, _currentColor.hue, 1, 1).toColor(),
+                          ],
+                        ),
+                      ),
+                    ),
+                    // Lớp đen phủ lên
+                    Container(
+                      decoration: const BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            Colors.transparent,
+                            Colors.black,
+                          ],
+                        ),
+                      ),
+                    ),
+                    // Vòng tròn chỉ vị trí
+                    Positioned(
+                      left: _currentColor.saturation * 280 - 10,
+                      top: (1 - _currentColor.value) * 200 - 10,
+                      child: Container(
+                        width: 20,
+                        height: 20,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          border: Border.all(color: Colors.white, width: 3),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.3),
+                              blurRadius: 4,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
-            child: color == initialColor 
-                ? const Icon(Icons.check, color: Colors.white, size: 30) 
-                : null,
-          ),
-        )).toList(),
+            
+            const SizedBox(height: 16),
+            
+            // Thanh Hue ngang
+            GestureDetector(
+              onPanDown: (details) => _updateHue(details.localPosition.dx),
+              onPanUpdate: (details) => _updateHue(details.localPosition.dx),
+              child: Container(
+                width: 280,
+                height: 30,
+                decoration: BoxDecoration(
+                  border: Border.all(color: Colors.grey),
+                  gradient: const LinearGradient(
+                    colors: [
+                      Color(0xFFFF0000), // Red
+                      Color(0xFFFFFF00), // Yellow
+                      Color(0xFF00FF00), // Green
+                      Color(0xFF00FFFF), // Cyan
+                      Color(0xFF0000FF), // Blue
+                      Color(0xFFFF00FF), // Magenta
+                      Color(0xFFFF0000), // Red
+                    ],
+                  ),
+                ),
+                child: Stack(
+                  children: [
+                    Positioned(
+                      left: (_currentColor.hue / 360) * 280 - 2,
+                      top: -2,
+                      child: Container(
+                        width: 4,
+                        height: 34,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          border: Border.all(color: Colors.black, width: 1),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            
+            const SizedBox(height: 16),
+            
+            // Preview màu
+            Row(
+              children: [
+                const Text('Màu đã chọn: '),
+                const SizedBox(width: 8),
+                Container(
+                  width: 50,
+                  height: 50,
+                  decoration: BoxDecoration(
+                    color: _currentColor.toColor(),
+                    border: Border.all(color: Colors.black, width: 2),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                ),
+                const Spacer(),
+                // Hiển thị RGB
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('R: ${_currentColor.toColor().red}', style: const TextStyle(fontSize: 12)),
+                    Text('G: ${_currentColor.toColor().green}', style: const TextStyle(fontSize: 12)),
+                    Text('B: ${_currentColor.toColor().blue}', style: const TextStyle(fontSize: 12)),
+                  ],
+                ),
+              ],
+            ),
+          ],
+        ),
       ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Hủy'),
+        ),
+        ElevatedButton(
+          onPressed: () => Navigator.pop(context, _currentColor.toColor()),
+          style: ElevatedButton.styleFrom(backgroundColor: Colors.blue),
+          child: const Text('OK', style: TextStyle(color: Colors.white)),
+        ),
+      ],
     );
+  }
+
+  void _updateColorFromPosition(Offset position) {
+    setState(() {
+      final saturation = (position.dx / 280).clamp(0.0, 1.0);
+      final value = 1 - (position.dy / 200).clamp(0.0, 1.0);
+      _currentColor = _currentColor.withSaturation(saturation).withValue(value);
+    });
+  }
+
+  void _updateHue(double dx) {
+    setState(() {
+      final hue = ((dx / 280) * 360).clamp(0.0, 360.0);
+      _currentColor = _currentColor.withHue(hue);
+    });
   }
 }
